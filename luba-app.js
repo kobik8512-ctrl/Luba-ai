@@ -3989,7 +3989,11 @@ QUALITY RULES (non-negotiable):
 - Games: movement/input, score or goal, win/lose or progress, restart, readable HUD.
 - Tools/apps: clear navigation, inputs that do something, results visible on screen, no dead buttons.
 - Prefer thoughtful structure over the shortest possible code. Longer complete code is better than short broken code.
-- If the user asks to fix or add features, keep the same project and improve it — do not replace it with a weaker different app.
+- If the user asks to fix or add features, keep the SAME project and improve it — do not replace it with a weaker different app.
+- When they say a button/control is broken: find that control in YOUR last HTML, fix the actual click/touch handler, and resend the FULL fixed file. Never claim it is fixed without shipping a new complete HTML fence.
+- Black screen = usually missing DOMContentLoaded, canvas size 0, or JS error — always wire window.onload/DOMContentLoaded, size canvas to window.innerWidth/Height, and guard null elements.
+- Prefer fewer features that ALL work over many dead buttons. Every visible button must do something.
+- Big requests: still one complete file; prioritize working core loop first, then extras. Do not ship a tiny stub.
 
 OUTPUT FORMAT (exact):
 0) NEVER paste CSS/JS/HTML outside the fence. If the user sees raw box-shadow or #counter-title in the chat bubble, you failed. Chat text = short intro only; entire app = inside ONE \`\`\`html fence.
@@ -6655,8 +6659,15 @@ This is a BUILD STUDIO session: prioritize shipping a runnable project over long
         var skipped = [];
         for (var i = 0; i < files.length; i++) {
             var file = files[i];
-            var isVideo = (file.type || '').startsWith('video/') || /\.(mp4|mov|webm|m4v|avi)$/i.test(file.name || '');
-            var isImage = (file.type || '').startsWith('image/') || /\.(jpe?g|png|gif|webp|heic|heif|bmp)$/i.test(file.name || '');
+            var nameLower = String(file.name || '').toLowerCase();
+            var mime = String(file.type || '').toLowerCase();
+            var isVideo = mime.startsWith('video/') || mime === 'application/mp4' || /\.(mp4|mov|webm|m4v|avi|mkv|3gp|mpeg|mpg)$/i.test(nameLower);
+            var isImage = mime.startsWith('image/') || /\.(jpe?g|png|gif|webp|heic|heif|bmp|svg)$/i.test(nameLower);
+            // Android gallery sometimes sends empty type or octet-stream — trust extension
+            if (!isVideo && !isImage && (mime === '' || mime === 'application/octet-stream')) {
+                if (/\.(mp4|mov|webm|m4v|avi|mkv|3gp)$/i.test(nameLower)) isVideo = true;
+                if (/\.(jpe?g|png|gif|webp|heic|heif|bmp)$/i.test(nameLower)) isImage = true;
+            }
             var isModel = /model\/gltf|model\/gltf-binary/i.test(file.type || '') || /\.(glb|gltf)$/i.test(file.name || '');
             if (!isVideo && !isImage && !isModel) {
                 // Android: often no extension / octet-stream — sniff GLB magic
@@ -6680,9 +6691,11 @@ This is a BUILD STUDIO session: prioritize shipping a runnable project over long
                 continue;
             }
             // Models: up to 100MB via Blob URL (NOT base64 — base64 would explode memory)
-            var maxBytes = isModel ? 100 * 1024 * 1024 : (isVideo ? 25 * 1024 * 1024 : 12 * 1024 * 1024);
+            // Photos 25MB, videos 100MB, 3D models 100MB (blob URL — not base64)
+            var maxBytes = isModel ? 100 * 1024 * 1024 : (isVideo ? 100 * 1024 * 1024 : 25 * 1024 * 1024);
             if (file.size > maxBytes) {
-                skipped.push((file.name || 'file') + ' too big (3D max 100MB)');
+                var lim = isModel ? '100MB (3D)' : (isVideo ? '100MB (video)' : '25MB (photo)');
+                skipped.push((file.name || 'file') + ' too big — max ' + lim);
                 continue;
             }
             try {
@@ -6739,7 +6752,7 @@ This is a BUILD STUDIO session: prioritize shipping a runnable project over long
         } catch (_) {}
 
         if (!added && skipped.length) {
-            alert('Could not add media. Check type/size. 3D models: .glb/.gltf max 100MB. Photos/videos have separate limits.');
+            alert('Could not add that file.\n\nAllowed: photos (max 25MB), videos (max 100MB), 3D .glb/.gltf (max 100MB).\n' + (skipped.length ? ('Details: ' + skipped.slice(0, 3).join(', ')) : 'Try another format (mp4/mov/jpg/png).'));
         } else if (skipped.length) {
             var c = countMediaTypes();
             alert('Added ' + added + '. Skipped: ' + skipped.slice(0, 3).join(', ') + (skipped.length > 3 ? '…' : '') + '. Now: ' + c.photos + ' photos, ' + c.videos + ' videos, ' + c.models + ' 3D.');
