@@ -4133,11 +4133,165 @@ This is a BUILD STUDIO session: prioritize shipping a runnable project over long
 
     function applyModeUI() {
         isStudyModeOn = activeMode === 'study';
-        if (modesBtn) modesBtn.classList.toggle('active', activeMode !== 'normal');
-        if (modesBtnLabel) modesBtnLabel.textContent = modeLabel(activeMode);
+        if (modesBtn) {
+            modesBtn.classList.toggle('active', activeMode !== 'normal');
+            modesBtn.title = 'Modes' + (activeMode && activeMode !== 'normal' ? ' · ' + modeLabel(activeMode) : '');
+        }
+        if (modesBtnLabel) modesBtnLabel.textContent = '';
         document.querySelectorAll('.modes-item').forEach(el => {
             el.classList.toggle('active', el.getAttribute('data-mode') === activeMode);
         });
+        try { if (typeof checkStreakGraceOnLoad === 'function') checkStreakGraceOnLoad(); } catch (_) {}
+    }
+
+    /* ========== DAILY CHAT STREAK ==========
+       Day 1 chat: badge hidden.
+       Day 2 consecutive: lights up at 1 (fire icon).
+       Each next consecutive day: +1.
+       Miss a day: gray grace for 24h — chat to restore, else reset.
+    */
+    function streakStorageKey() {
+        const u = (currentUser && currentUser.username) ? String(currentUser.username).toLowerCase() : 'guest';
+        return 'luba_streak_v1_' + u;
+    }
+    function streakTodayKey(d) {
+        const x = d || new Date();
+        return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0');
+    }
+    function streakYesterdayKey() {
+        const d = new Date();
+        d.setDate(d.getDate() - 1);
+        return streakTodayKey(d);
+    }
+    function loadStreakState() {
+        try {
+            const raw = localStorage.getItem(streakStorageKey());
+            if (!raw) return { count: 0, lastDay: null, graceUntil: 0 };
+            const o = JSON.parse(raw);
+            return {
+                count: Math.max(0, parseInt(o.count, 10) || 0),
+                lastDay: o.lastDay || null,
+                graceUntil: parseInt(o.graceUntil, 10) || 0
+            };
+        } catch (_) {
+            return { count: 0, lastDay: null, graceUntil: 0 };
+        }
+    }
+    function saveStreakState(st) {
+        try {
+            localStorage.setItem(streakStorageKey(), JSON.stringify({
+                count: st.count || 0,
+                lastDay: st.lastDay || null,
+                graceUntil: st.graceUntil || 0
+            }));
+        } catch (_) {}
+    }
+    function updateStreakUI() {
+        const chip = document.getElementById('streak-chip');
+        const num = document.getElementById('streak-count');
+        if (!chip || !num) return;
+        let st = loadStreakState();
+        const now = Date.now();
+        if (st.graceUntil && now > st.graceUntil && st.lastDay !== streakTodayKey() && st.count > 0) {
+            st.count = 0;
+            st.graceUntil = 0;
+            saveStreakState(st);
+            st = loadStreakState();
+        }
+        const inGrace = !!(st.graceUntil && now <= st.graceUntil && st.count > 0 && st.lastDay !== streakTodayKey());
+        if (st.count < 1 && !inGrace) {
+            chip.classList.remove('show', 'lit', 'grace');
+            num.textContent = '0';
+            chip.title = 'Chat on consecutive days to start a streak';
+            return;
+        }
+        chip.classList.add('show');
+        num.textContent = String(st.count);
+        if (inGrace) {
+            chip.classList.add('grace');
+            chip.classList.remove('lit');
+            const hrs = Math.max(1, Math.ceil((st.graceUntil - now) / 3600000));
+            chip.title = 'Streak at risk — send a message within ~' + hrs + 'h to keep it';
+        } else {
+            chip.classList.add('lit');
+            chip.classList.remove('grace');
+            chip.title = st.count + '-day chat streak';
+        }
+    }
+    function recordChatStreak() {
+        try {
+            if (!currentUser || !currentUser.username) return;
+            const today = streakTodayKey();
+            const yesterday = streakYesterdayKey();
+            let st = loadStreakState();
+            const now = Date.now();
+
+            if (st.lastDay === today) {
+                if (st.graceUntil) { st.graceUntil = 0; saveStreakState(st); }
+                updateStreakUI();
+                return;
+            }
+
+            // Recover from grace
+            if (st.graceUntil && now <= st.graceUntil && st.count > 0) {
+                st.lastDay = today;
+                st.graceUntil = 0;
+                saveStreakState(st);
+                updateStreakUI();
+                return;
+            }
+
+            if (st.lastDay === yesterday) {
+                st.count = (st.count || 0) + 1;
+                st.lastDay = today;
+                st.graceUntil = 0;
+                saveStreakState(st);
+                updateStreakUI();
+                return;
+            }
+
+            // New foundation day (no badge until day 2)
+            st.count = 0;
+            st.lastDay = today;
+            st.graceUntil = 0;
+            saveStreakState(st);
+            updateStreakUI();
+        } catch (e) {
+            console.warn('streak', e);
+        }
+    }
+    function checkStreakGraceOnLoad() {
+        try {
+            const st = loadStreakState();
+            if (!st.count || !st.lastDay) {
+                updateStreakUI();
+                return;
+            }
+            const today = streakTodayKey();
+            const yesterday = streakYesterdayKey();
+            if (st.lastDay === today || st.lastDay === yesterday) {
+                updateStreakUI();
+                return;
+            }
+            const now = Date.now();
+            if (st.graceUntil && now <= st.graceUntil) {
+                updateStreakUI();
+                return;
+            }
+            if (st.graceUntil && now > st.graceUntil) {
+                st.count = 0;
+                st.graceUntil = 0;
+                saveStreakState(st);
+                updateStreakUI();
+                return;
+            }
+            // Enter 24h grace
+            st.graceUntil = now + 24 * 60 * 60 * 1000;
+            saveStreakState(st);
+            updateStreakUI();
+        } catch (_) {
+            try { updateStreakUI(); } catch (__) {}
+        }
     }
 
     
@@ -9074,6 +9228,7 @@ This is a BUILD STUDIO session: prioritize shipping a runnable project over long
         // Retry does not add another user bubble
         if (!isRetry) {
             appendMessage('user', display, time, !!(imageToSend || attachedFileSnapshot || mediaList.some(function(m){ return m && m.isModel; })));
+            try { if (typeof recordChatStreak === 'function') recordChatStreak(); } catch (_) {}
             // Save user message NOW (with media id) so refresh keeps it even if AI is still thinking
             try {
                 var storedDisplay = imageToSend ? stripHeavyMediaHtml(display) : (attachedFileSnapshot ? display : null);
