@@ -263,6 +263,18 @@
     const COIN_COST_NORMAL = 1;
     const COIN_COST_HEAVY = 2; // image generation request or HTML mode
     const COINS_WINDOW_MS = 24 * 60 * 60 * 1000;
+    // Anti-cheat clock: synced from Cloudflare responses (phone date cannot farm streaks/coins UI)
+    let serverTimeOffsetMs = 0;
+    let serverTimeSynced = false;
+    function noteServerTime(serverNow) {
+        const n = parseInt(serverNow, 10);
+        if (!n || isNaN(n)) return;
+        serverTimeOffsetMs = n - Date.now();
+        serverTimeSynced = true;
+    }
+    function getServerNow() {
+        return Date.now() + (serverTimeSynced ? serverTimeOffsetMs : 0);
+    }
     // Cache from server (source of truth when online)
     let coinsCache = null; // { left, used, bonus, limit, windowStart, resetsInMs, unlimited }
 
@@ -279,8 +291,8 @@
             if (!o) return { windowStart: Date.now(), used: 0, bonus: 0 };
             let start = parseInt(o.windowStart, 10);
             if (!start || isNaN(start)) return { windowStart: Date.now(), used: 0, bonus: 0 };
-            if (Date.now() - start >= COINS_WINDOW_MS) {
-                return { windowStart: Date.now(), used: 0, bonus: 0 };
+            if (getServerNow() - start >= COINS_WINDOW_MS) {
+                return { windowStart: getServerNow(), used: 0, bonus: 0 };
             }
             return {
                 windowStart: start,
@@ -303,8 +315,10 @@
 
     function applyCoinsServerData(data) {
         if (!data || !data.ok) return;
+        try { if (data.serverNow) noteServerTime(data.serverNow); } catch (_) {}
         if (data.unlimited) {
             coinsCache = { unlimited: true, left: Infinity };
+            try { updateCoinsUI(); } catch (_) {}
             return;
         }
         coinsCache = {
@@ -314,11 +328,14 @@
             bonus: data.bonus || 0,
             limit: data.limit || DAILY_COINS,
             windowStart: data.windowStart,
-            resetsInMs: data.resetsInMs
+            // Prefer server-computed remaining; fall back using synced clock
+            resetsInMs: (typeof data.resetsInMs === 'number')
+                ? data.resetsInMs
+                : Math.max(0, (data.windowStart || 0) + COINS_WINDOW_MS - getServerNow())
         };
         if (currentUser && !isOwnerAccount(currentUser)) {
             saveCoinsState(currentUser.username, {
-                windowStart: data.windowStart || Date.now(),
+                windowStart: data.windowStart || getServerNow(),
                 used: data.used || 0,
                 bonus: data.bonus || 0
             });
@@ -361,7 +378,7 @@
             return Math.max(0, coinsCache.resetsInMs);
         }
         const st = getCoinsState(username);
-        return Math.max(0, (st.windowStart + COINS_WINDOW_MS) - Date.now());
+        return Math.max(0, (st.windowStart + COINS_WINDOW_MS) - getServerNow());
     }
 
     function formatResetIn(ms) {
@@ -526,7 +543,7 @@ async function spendCoin(username, cost) {
             bonus: st.bonus || 0,
             limit,
             windowStart: st.windowStart,
-            resetsInMs: Math.max(0, st.windowStart + COINS_WINDOW_MS - Date.now())
+            resetsInMs: Math.max(0, st.windowStart + COINS_WINDOW_MS - getServerNow())
         };
         updateCoinsUI();
         return true;
@@ -4155,13 +4172,12 @@ This is a BUILD STUDIO session: prioritize shipping a runnable project over long
         return 'luba_streak_v1_' + u;
     }
     function streakTodayKey(d) {
-        const x = d || new Date();
-        return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0');
+        // UTC day from server-synced clock (phone date cannot invent extra days)
+        const ms = (d instanceof Date) ? d.getTime() : (typeof d === 'number' ? d : getServerNow());
+        return new Date(ms).toISOString().slice(0, 10);
     }
     function streakYesterdayKey() {
-        const d = new Date();
-        d.setDate(d.getDate() - 1);
-        return streakTodayKey(d);
+        return streakTodayKey(getServerNow() - 24 * 60 * 60 * 1000);
     }
     function loadStreakState() {
         try {
@@ -4186,53 +4202,120 @@ This is a BUILD STUDIO session: prioritize shipping a runnable project over long
             }));
         } catch (_) {}
     }
+    function daysBetweenUtc(a, b) {
+        // a, b are YYYY-MM-DD; returns b - a in whole days
+        try {
+            const ta = Date.parse(a + 'T00:00:00Z');
+            const tb = Date.parse(b + 'T00:00:00Z');
+            if (isNaN(ta) || isNaN(tb)) return 999;
+            return Math.round((tb - ta) / 86400000);
+        } catch (_) { return 999; }
+    }
+    function notifyStreakLost(prevCount) {
+        try {
+            const key = 'luba_streak_lost_' + streakStorageKey() + '_' + streakTodayKey();
+            if (sessionStorage.getItem(key)) return;
+            sessionStorage.setItem(key, '1');
+            const n = prevCount || 0;
+            const msg = n > 0
+                ? ('Your ' + n + '-day streak went off. Chat today to start a new one.')
+                : 'Your streak went off. Chat daily to build it again.';
+            if (typeof showToast === 'function') showToast(msg);
+            else if (typeof toast === 'function') toast(msg);
+            else {
+                try {
+                    const t = document.getElementById('toast');
+                    if (t) { t.textContent = msg; t.classList.add('show'); setTimeout(function(){ t.classList.remove('show'); }, 3200); }
+                } catch (_) {}
+            }
+        } catch (_) {}
+    }
     function updateStreakUI() {
         const chip = document.getElementById('streak-chip');
         const num = document.getElementById('streak-count');
         if (!chip || !num) return;
         let st = loadStreakState();
-        const now = Date.now();
-        if (st.graceUntil && now > st.graceUntil && st.lastDay !== streakTodayKey() && st.count > 0) {
+        const today = streakTodayKey();
+        const yesterday = streakYesterdayKey();
+
+        // 2+ days without chatting → streak dies
+        if (st.count > 0 && st.lastDay && daysBetweenUtc(st.lastDay, today) >= 2) {
+            const prev = st.count;
             st.count = 0;
             st.graceUntil = 0;
+            // keep lastDay so we don't re-notify every paint until a new foundation day is set
             saveStreakState(st);
+            notifyStreakLost(prev);
             st = loadStreakState();
         }
-        const inGrace = !!(st.graceUntil && now <= st.graceUntil && st.count > 0 && st.lastDay !== streakTodayKey());
-        if (st.count < 1 && !inGrace) {
+
+        if (st.count < 1) {
             chip.classList.remove('show', 'lit', 'grace');
             num.textContent = '0';
             chip.title = 'Chat on consecutive days to start a streak';
             return;
         }
+
         chip.classList.add('show');
         num.textContent = String(st.count);
-        if (inGrace) {
-            chip.classList.add('grace');
-            chip.classList.remove('lit');
-            const hrs = Math.max(1, Math.ceil((st.graceUntil - now) / 3600000));
-            chip.title = 'Streak at risk — send a message within ~' + hrs + 'h to keep it';
-        } else {
+
+        if (st.lastDay === today) {
+            // Chatted today — fire on
             chip.classList.add('lit');
             chip.classList.remove('grace');
             chip.title = st.count + '-day chat streak';
+        } else if (st.lastDay === yesterday) {
+            // Next day without a message yet — gray, save it by chatting today
+            chip.classList.add('grace');
+            chip.classList.remove('lit');
+            chip.title = 'Streak at risk — send a message today to keep your ' + st.count + '-day streak';
+        } else {
+            // Should have been cleared above; hide
+            chip.classList.remove('show', 'lit', 'grace');
         }
     }
-    function recordChatStreak() {
+    function applyStreakServerData(data) {
+        if (!data || !data.ok) return;
+        try { if (data.serverNow) noteServerTime(data.serverNow); } catch (_) {}
+        const prev = loadStreakState();
+        saveStreakState({
+            count: data.count || 0,
+            lastDay: data.lastDay || null,
+            graceUntil: data.graceUntil || 0
+        });
+        if ((prev.count || 0) > 0 && (data.count || 0) === 0 && data.lost) {
+            notifyStreakLost(prev.count);
+        }
+        updateStreakUI();
+    }
+
+    async function recordChatStreak() {
         try {
             if (!currentUser || !currentUser.username) return;
+            const token = (typeof getAuthToken === 'function') ? getAuthToken() : null;
+            // Server is source of truth (UTC). Phone date cannot farm streaks.
+            if (token) {
+                try {
+                    const data = await cloudPost({ action: 'streak_record', token });
+                    if (data && data.ok) {
+                        applyStreakServerData(data);
+                        return;
+                    }
+                } catch (e) {
+                    console.warn('streak server', e);
+                }
+            }
+            // Offline fallback only (still uses synced server clock when available)
             const today = streakTodayKey();
             const yesterday = streakYesterdayKey();
             let st = loadStreakState();
-            const now = Date.now();
+            const now = getServerNow();
 
             if (st.lastDay === today) {
                 if (st.graceUntil) { st.graceUntil = 0; saveStreakState(st); }
                 updateStreakUI();
                 return;
             }
-
-            // Recover from grace
             if (st.graceUntil && now <= st.graceUntil && st.count > 0) {
                 st.lastDay = today;
                 st.graceUntil = 0;
@@ -4240,7 +4323,6 @@ This is a BUILD STUDIO session: prioritize shipping a runnable project over long
                 updateStreakUI();
                 return;
             }
-
             if (st.lastDay === yesterday) {
                 st.count = (st.count || 0) + 1;
                 st.lastDay = today;
@@ -4249,8 +4331,6 @@ This is a BUILD STUDIO session: prioritize shipping a runnable project over long
                 updateStreakUI();
                 return;
             }
-
-            // New foundation day (no badge until day 2)
             st.count = 0;
             st.lastDay = today;
             st.graceUntil = 0;
@@ -4260,41 +4340,24 @@ This is a BUILD STUDIO session: prioritize shipping a runnable project over long
             console.warn('streak', e);
         }
     }
-    function checkStreakGraceOnLoad() {
+    async function checkStreakGraceOnLoad() {
         try {
-            const st = loadStreakState();
-            if (!st.count || !st.lastDay) {
-                updateStreakUI();
-                return;
+            const token = (typeof getAuthToken === 'function') ? getAuthToken() : null;
+            if (token) {
+                try {
+                    const data = await cloudPost({ action: 'get_streak', token });
+                    if (data && data.ok) {
+                        applyStreakServerData(data);
+                        return;
+                    }
+                } catch (_) {}
             }
-            const today = streakTodayKey();
-            const yesterday = streakYesterdayKey();
-            if (st.lastDay === today || st.lastDay === yesterday) {
-                updateStreakUI();
-                return;
-            }
-            const now = Date.now();
-            if (st.graceUntil && now <= st.graceUntil) {
-                updateStreakUI();
-                return;
-            }
-            if (st.graceUntil && now > st.graceUntil) {
-                st.count = 0;
-                st.graceUntil = 0;
-                saveStreakState(st);
-                updateStreakUI();
-                return;
-            }
-            // Enter 24h grace
-            st.graceUntil = now + 24 * 60 * 60 * 1000;
-            saveStreakState(st);
             updateStreakUI();
         } catch (_) {
             try { updateStreakUI(); } catch (__) {}
         }
     }
 
-    
     function repairPersonalityIfBroken(text) {
         try {
             const t = (text || '').trim();
