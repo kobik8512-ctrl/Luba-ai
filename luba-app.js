@@ -4472,7 +4472,11 @@ This is a BUILD STUDIO session: prioritize shipping a runnable project over long
         // Re-mark AI messages
         try {
             document.querySelectorAll('.message.ai .message-body').forEach(function(el) {
+                if (el.dataset.streaming === '1') return;
+                var c = el.querySelector('.content');
+                if (c && c.dataset.streaming === '1') return;
                 delete el.dataset.hlDone;
+                if (c) delete c.dataset.hlDone;
                 markImportantText(el);
             });
         } catch (e) {}
@@ -4480,40 +4484,63 @@ This is a BUILD STUDIO session: prioritize shipping a runnable project over long
     function markImportantText(el) {
         if (!el) return;
         if (!document.body.classList.contains('hl-on')) {
-            // allow re-run when user turns it on later
             delete el.dataset.hlDone;
             return;
         }
+        // Never touch a bubble that is still typing
+        if (el.dataset.streaming === '1' || el.closest && el.closest('[data-streaming="1"]')) return;
         if (el.dataset.hlDone === '1') return;
-        if (el.querySelector('pre, code, .preview-frame, .luba-file-card, iframe, .luba-html-preview')) {
-            el.dataset.hlDone = '1';
+        // Prefer .content node so we never rewrite the whole message-body (that kills typewriter)
+        var target = el;
+        if (el.classList && el.classList.contains('message-body')) {
+            target = el.querySelector('.content') || el;
+        }
+        if (target.dataset && target.dataset.streaming === '1') return;
+        if (target.querySelector && target.querySelector('pre, code, .preview-frame, .luba-file-card, iframe, .luba-html-preview, .code-preview-wrap')) {
+            if (el.dataset) el.dataset.hlDone = '1';
+            if (target.dataset) target.dataset.hlDone = '1';
             return;
         }
         try {
-            // Convert markdown **bold** and __bold__ left as plain text into <strong>
-            let html = el.innerHTML;
-            if (!html) return;
-            // only touch text-ish content; skip if already many tags from renderer
+            var html = target.innerHTML || '';
+            if (!html || html.length < 8) return; // too short / still streaming
+            // Skip if looks incomplete (no word boundary end) during edge cases
+            var textOnly = (target.innerText || '').trim();
+            if (textOnly.length < 8) return;
+
             html = html.replace(/\*\*([^*\n]{1,200})\*\*/g, '<strong class="luba-hl">$1</strong>');
             html = html.replace(/__([^_\n]{1,200})__/g, '<strong class="luba-hl">$1</strong>');
-            // *italic* emphasis treated as highlight when mode on (Luba often uses *word*)
-            html = html.replace(/(^|[^*])\*([^*\n]{2,120})\*([^*]|$)/g, '$1<strong class="luba-hl">$2</strong>$3');
-            el.innerHTML = html;
-            // If still no strong tags, highlight short first sentence of each paragraph
-            if (!el.querySelector('strong, b, .luba-hl')) {
-                el.querySelectorAll('p, div, li').forEach(function(node) {
-                    if (node.children.length) return;
-                    const t = (node.textContent || '').trim();
-                    if (t.length < 12) return;
-                    const m = t.match(/^(.{12,140}?[.!?])(\s|$)/);
+            // only full *word* pairs (min 3 chars) — not single letters
+            html = html.replace(/(^|[^A-Za-z0-9*])\*([A-Za-z][^*\n]{2,118})\*([^A-Za-z0-9*]|$)/g, '$1<strong class="luba-hl">$2</strong>$3');
+            target.innerHTML = html;
+
+            if (!target.querySelector('strong, b, .luba-hl')) {
+                var nodes = target.querySelectorAll('p');
+                if (!nodes.length) {
+                    // single text block — highlight first sentence only
+                    var tplain = (target.textContent || '').trim();
+                    var m = tplain.match(/^(.{12,160}?[.!?])(\s|$)/);
                     if (m) {
-                        node.innerHTML = '<strong class="luba-hl">' + m[1].replace(/</g,'&lt;') + '</strong>' + t.slice(m[1].length).replace(/</g,'&lt;');
+                        var rest = tplain.slice(m[1].length);
+                        target.innerHTML = '<strong class="luba-hl">' + escapeHtmlText(m[1]) + '</strong>' + escapeHtmlText(rest);
                     }
-                });
+                } else {
+                    nodes.forEach(function(node) {
+                        if (node.children.length) return;
+                        var tt = (node.textContent || '').trim();
+                        if (tt.length < 12) return;
+                        var mm = tt.match(/^(.{12,140}?[.!?])(\s|$)/);
+                        if (mm) {
+                            node.innerHTML = '<strong class="luba-hl">' + escapeHtmlText(mm[1]) + '</strong>' + escapeHtmlText(tt.slice(mm[1].length));
+                        }
+                    });
+                }
             }
         } catch (e) {}
-        el.dataset.hlDone = '1';
+        if (el.dataset) el.dataset.hlDone = '1';
+        if (target.dataset) target.dataset.hlDone = '1';
     }
+
     function wireHlControls() {
         const btn = document.getElementById('hl-toggle-btn');
         const inp = document.getElementById('hl-color-input');
@@ -4534,22 +4561,6 @@ This is a BUILD STUDIO session: prioritize shipping a runnable project over long
     }
     try { wireHlControls(); } catch (e) { console.warn('hl', e); }
 
-    try {
-        if (!window._lubaHlObs) {
-            window._lubaHlObs = new MutationObserver(function(muts) {
-                if (!document.body.classList.contains('hl-on')) return;
-                muts.forEach(function(m) {
-                    m.addedNodes && m.addedNodes.forEach(function(n) {
-                        if (n.nodeType !== 1) return;
-                        var bodies = n.matches && n.matches('.message.ai .message-body') ? [n] : (n.querySelectorAll ? n.querySelectorAll('.message.ai .message-body') : []);
-                        bodies.forEach(function(el){ delete el.dataset.hlDone; markImportantText(el); });
-                    });
-                });
-            });
-            var chat = document.getElementById('chat-box') || document.getElementById('messages') || document.querySelector('.chat-messages') || document.body;
-            window._lubaHlObs.observe(chat, { childList: true, subtree: true });
-        }
-    } catch (e) {}
 
 
     function buildSystemPrompt() {
@@ -5519,6 +5530,11 @@ This is a BUILD STUDIO session: prioritize shipping a runnable project over long
     function lubaTypewriterText(el, fullText) {
         const gen = ++window.__lubaTypeGen;
         const full = String(fullText || '');
+        try {
+            el.dataset.streaming = '1';
+            var mb = el.closest && el.closest('.message-body');
+            if (mb) mb.dataset.streaming = '1';
+        } catch (_) {}
         el.innerText = '';
         // ~60% slower than a fast stream: readable but not sluggish
         let delay = 18;
@@ -5530,6 +5546,13 @@ This is a BUILD STUDIO session: prioritize shipping a runnable project over long
             if (gen !== window.__lubaTypeGen) return; // newer message cancelled this
             if (i >= full.length) {
                 el.innerText = full;
+                try { el.dataset.streaming = '0'; var mb2 = el.closest && el.closest('.message-body'); if (mb2) mb2.dataset.streaming = '0'; } catch (_) {}
+                try {
+                    var body = el.closest ? el.closest('.message-body') : null;
+                    if (body) delete body.dataset.hlDone;
+                    delete el.dataset.hlDone;
+                    if (typeof markImportantText === 'function') markImportantText(body || el);
+                } catch (_) {}
                 try { renderMathIn(el); } catch (_) {}
                 try { chatContainer.scrollTop = chatContainer.scrollHeight; } catch (_) {}
                 return;
@@ -5548,8 +5571,20 @@ This is a BUILD STUDIO session: prioritize shipping a runnable project over long
     }
     function lubaTypewriterHtml(root) {
         const gen = ++window.__lubaTypeGen;
+        try {
+            root.dataset.streaming = '1';
+            var mb = root.closest && root.closest('.message-body');
+            if (mb) mb.dataset.streaming = '1';
+        } catch (_) {}
         const nodes = root.querySelectorAll('.ai-text');
-        if (!nodes.length) return; // pure code/preview — no text to animate
+        if (!nodes.length) {
+            try {
+                root.dataset.streaming = '0';
+                var mb0 = root.closest && root.closest('.message-body');
+                if (mb0) { mb0.dataset.streaming = '0'; delete mb0.dataset.hlDone; if (typeof markImportantText==='function') markImportantText(mb0); }
+            } catch (_) {}
+            return; // pure code/preview — no text to animate
+        }
         nodes.forEach(function(node) {
             const full = node.textContent || '';
             if (!full) return;
@@ -5560,6 +5595,13 @@ This is a BUILD STUDIO session: prioritize shipping a runnable project over long
         function nextNode() {
             if (gen !== window.__lubaTypeGen) return;
             if (ni >= nodes.length) {
+                try {
+                    root.dataset.streaming = '0';
+                    var mb = root.closest && root.closest('.message-body');
+                    if (mb) { mb.dataset.streaming = '0'; delete mb.dataset.hlDone; }
+                    delete root.dataset.hlDone;
+                    if (typeof markImportantText === 'function') markImportantText(mb || root);
+                } catch (_) {}
                 try { renderMathIn(root); } catch (_) {}
                 return;
             }
