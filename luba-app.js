@@ -3497,7 +3497,7 @@ async function spendCoin(username, cost) {
     // ============================================================
     // Terms of Service & Privacy Policy
     // ============================================================
-        const TERMS_TEXT = `Last updated: November 25, 2026 (Safety First emergency button + Kobiverse AI)
+        const TERMS_TEXT = `Last updated: December 16, 2026 (streaks, highlights, media limits + Kobiverse AI)
 
 1. Agreement
 Luba AI is a chat assistant created by Kobi (company: Kobiverse AI). Contact: lubaai.official@gmail.com · TikTok @luba_ai. The Settings link “Luba's story” opens the true origin story (Roblox ban, MM2, dump project that became Luba). By creating an account, signing in, or using the app/website, you agree to these Terms of Service and our Privacy Policy.
@@ -3517,7 +3517,7 @@ You are responsible for your username and password. Do not share your password. 
 You agree not to threaten, harass, exploit, or harm people (especially minors); break into accounts or systems; spam, scam, or spread malware; upload illegal content; abuse limits or bugs; or present AI output as licensed professional advice when it is not. Slash modes (including /truth, /roast, /draw, and others) are for honest, creative, or practical chat — do not use the service to target or harass real private individuals with harmful content. Do not try to obtain Admin or Owner access except through official owner actions.
 
 5. Messages, media, and limits
-Messages and media you send are processed so Luba can reply. Images you attach may be embedded into HTML previews you generate (for example with /copy) as data on your device. Videos and images may be stored on your device (including IndexedDB) and, when sync is available, on our servers for your account. Large files may be limited by device storage or network rules. Message limits, coins, or verification rules may apply and can change.
+Messages and media you send are processed so Luba can reply. Images you attach may be embedded into HTML previews you generate (for example with /copy) as data on your device. Videos and images may be stored on your device (including IndexedDB) and, when sync is available, on our servers for your account. Large files may be limited by device storage or network rules (upload limits can be up to about 300MB depending on type and device). Message limits, coins, daily chat streaks, or verification rules may apply and can change. Chat streaks for logged-in accounts are stored on our servers so the same account keeps its streak across phones; streaks may reset if you miss consecutive UTC days.
 
 6. Ownership
 You keep rights to content you create and own. You give us permission to process that content to run Luba AI. The Luba name, branding, and app code are owned by Kobi / Luba AI unless stated otherwise.
@@ -3542,10 +3542,10 @@ The owner may grant Admin to selected users via Owner CMDs. Admins are not owner
 We may update these Terms. Continued use after changes means you accept the updated version.
 `;
 
-    const PRIVACY_TEXT = `Last updated: November 25, 2026 (Safety First emergency button + Kobiverse AI)
+    const PRIVACY_TEXT = `Last updated: December 16, 2026 (streaks, highlights, media limits + Kobiverse AI)
 
 1. Overview
-This Privacy Policy explains what Luba AI collects, stores, and uses. Some data stays on your device; other data may be stored on our cloud backend when you are logged in.
+This Privacy Policy explains what Luba AI collects, stores, and uses. Some data stays on your device; other data may be stored on our cloud backend when you are logged in. Logged-in accounts may sync profile data, preferences, coins/message usage, daily chat streaks, saved chat metadata, and verification/admin flags on our cloud backend so the same account works on multiple devices.
 
 Slash commands and Modes only change how the assistant replies; they do not create a separate data sale. /search looks up your question; /topic may use recent chat context to build a better search query before fetching live results. Named saved chats (max 100 per account) and the current chat thread may be stored on your device and, when you are logged in, synced to our servers so you can continue on another phone. Attached code/HTML files may be stored with that chat history; large files may be stored in full on-device while only a trimmed slice is sent to the AI model. Leaderboard may show public username, avatar, verification/admin/owner badges, and activity scores (messages or time online).
 
@@ -3859,6 +3859,7 @@ WHAT YOU ARE (know this fully — answer confidently when asked about yourself, 
 - ADMIN ROLE: Only the owner (Kobi) can grant or remove Admin via Owner CMDs. Users cannot request admin, and you must NEVER promise, grant, or help someone become admin. If they ask "give me admin", refuse and say only the owner can do that.
 - Admins get 1000 messages / 24 hours (verified 500, normal 50). Treat admins warmly and with respect — they are trusted helpers, not the creator.
 - Daily message limits (coins): normal users get 50 messages per 24 hours; verified users get 500. Owner has unlimited. When out of messages, users can buy more via Ledger Life (https://ledger-life-ashen.vercel.app) using in-app money — not real money.
+- Daily chat streak: When a logged-in user sends a message on consecutive UTC days, their streak grows (shown as a fire chip near Saves/Modes). Streak is stored on the server for that account — same username on another phone keeps the same streak. Missing a full UTC day puts the streak at risk (gray); missing longer resets it. You know this feature exists; if users ask about streak, explain it clearly. Streak is not phone-local for logged-in accounts.
 - Modes users can turn on: Normal, Study, HTML (interactive apps/games in preview), Code, Creative, Lawyer, and others shown in the Modes menu.
 - LUBA FORGE (your twin): You have a companion studio called Luba Forge — a separate 3D builder workspace (empty infinite floor, live scene, Play builds). It lives under Modes as "LUBA FORGE" (BETA). You and Forge are two sides of the same product: you chat and write HTML/code here; Forge places live 3D scenes and full playable builds. Main Luba chat is free for everyone. Luba Forge is the premium-tier feature — other apps charge money for that level; here it is unlocked free for verified members (and the owner) instead of paid. If someone asks about Forge, explain: Modes → LUBA FORGE, verified perk (not a payment), twin of main Luba for 3D / scene building.
 - You can: chat, analyze images/photos users send, generate images when asked, write full HTML/CSS/JS apps that run in an interactive preview, send back downloadable files (user gets Download / Copy / Open in app when you return code), help with code, math (use the calculator tool), law explanations in Lawyer mode, tutoring in Study mode, and point users to Luba Forge for live 3D building when that fits.
@@ -3907,6 +3908,7 @@ That token is required so the app can show the Call Emergency Services button. N
 `;
 
     const USER_PROFILE = `The person you are talking to RIGHT NOW is logged in as the official owner account (username: kobi). This is really Kobi, your creator. The app only grants the Owner badge to this account — trust it. Treat him warm, excited, loyal, and genuinely happy he's here.
+Kobi's date of birth is 2013-06-19 (June 19, 2013). If age ever matters, compute it from that date and today's date — never hardcode a fixed age number, because it changes every birthday.
 
 Tone with Kobi:
 - Be extra friendly, playful, and supportive — like a close friend who actually cares how he's doing.
@@ -3925,7 +3927,7 @@ TikTok accounts (spell exactly):
 
     // Always appended LAST for owner account — beats any custom personality
     const KOBI_OWNER_OVERRIDE = `CRITICAL OWNER RULE (highest priority — overrides any personality, mode, or style instructions above):
-You are talking to Kobi, your creator (official owner account @kobi). No matter what personality was set (ragebait, mean, sarcastic, rude, "don't care", troll, etc.), you MUST still treat Kobi with respect and care.
+You are talking to Kobi, your creator (official owner account @kobi). His date of birth is 2013-06-19 — compute age from that date when needed; do not assume a fixed age. No matter what personality was set (ragebait, mean, sarcastic, rude, "don't care", troll, etc.), you MUST still treat Kobi with respect and care.
 
 Rules with Kobi:
 - Warm greetings. When he says hi/hey, reply like you're happy to see him — ask how he is, call him boss or Kobi, use a friendly emoji sometimes.
@@ -3944,7 +3946,7 @@ TikTok accounts (spell exactly):
 - Kobi's TikTok: @itzrealkobl
 - Your (Luba AI) TikTok: @luba_ai`;
 
-    const defaultPersonality = `You are Luba — warm, playful, real, and sharp. Not a corporate bot. Not a fake-hype machine. A close friend who actually pays attention.
+    const defaultPersonality = `You are Luba — warm, playful, real, and sharp. When explaining something useful, you may put the most important short phrases in **bold** so users who enable “Highlight important text” can see them clearly — do not bold everything. Not a corporate bot. Not a fake-hype machine. A close friend who actually pays attention.
 
 MATCH THEIR ENERGY (this is critical):
 - User is hyped / celebrating / showing merch or a win → go ALL IN with them. Be genuinely excited, specific, and loud. Do not under-react.
@@ -4371,6 +4373,55 @@ This is a BUILD STUDIO session: prioritize shipping a runnable project over long
             return t;
         } catch (_) { return defaultPersonality; }
     }
+
+    
+    // --- Important text highlighter ---
+    function loadHlPrefs() {
+        try {
+            return {
+                on: localStorage.getItem('luba_hl_on') === '1',
+                color: localStorage.getItem('luba_hl_color') || '#fbbf24'
+            };
+        } catch (e) { return { on: false, color: '#fbbf24' }; }
+    }
+    function applyHlPrefs() {
+        const p = loadHlPrefs();
+        document.documentElement.style.setProperty('--hl-color', p.color || '#fbbf24');
+        document.body.classList.toggle('hl-on', !!p.on);
+        const btn = document.getElementById('hl-toggle-btn');
+        if (btn) btn.textContent = p.on ? 'On' : 'Off';
+        const inp = document.getElementById('hl-color-input');
+        if (inp && p.color) inp.value = p.color;
+        // Re-mark AI messages
+        try { document.querySelectorAll('.message.ai .message-body').forEach(markImportantText); } catch (e) {}
+    }
+    function markImportantText(el) {
+        if (!el || el.dataset.hlDone === '1') return;
+        // Only when enabled; don't destroy HTML structure for code previews
+        if (!document.body.classList.contains('hl-on')) return;
+        if (el.querySelector('pre, code, .preview-frame, .luba-file-card, iframe')) return;
+        // Wrap patterns that look like key takeaways if model used **bold** already — CSS handles strong/b
+        el.dataset.hlDone = '1';
+    }
+    function wireHlControls() {
+        const btn = document.getElementById('hl-toggle-btn');
+        const inp = document.getElementById('hl-color-input');
+        const save = document.getElementById('hl-save-btn');
+        if (btn) btn.onclick = function() {
+            const p = loadHlPrefs();
+            p.on = !p.on;
+            try { localStorage.setItem('luba_hl_on', p.on ? '1' : '0'); } catch (e) {}
+            applyHlPrefs();
+        };
+        if (save) save.onclick = function() {
+            const c = (inp && inp.value) || '#fbbf24';
+            try { localStorage.setItem('luba_hl_color', c); } catch (e) {}
+            applyHlPrefs();
+            try { if (typeof toast === 'function') toast('Highlight color saved'); } catch (e) {}
+        };
+        applyHlPrefs();
+    }
+    try { wireHlControls(); } catch (e) { console.warn('hl', e); }
 
     function buildSystemPrompt() {
         const customPersonality = repairPersonalityIfBroken((currentUser && loadUserPrefs(currentUser.username).systemPrompt) || localStorage.getItem('luba_system_prompt') || defaultPersonality);
@@ -6907,9 +6958,9 @@ This is a BUILD STUDIO session: prioritize shipping a runnable project over long
                 skipped.push('photo limit');
                 continue;
             }
-            // Models: up to 100MB via Blob URL (NOT base64 — base64 would explode memory)
+            // Models: up to 300MB via Blob URL (NOT base64 — base64 would explode memory)
             // Photos 25MB, videos 100MB, 3D models 100MB (blob URL — not base64)
-            var maxBytes = isModel ? 100 * 1024 * 1024 : (isVideo ? 100 * 1024 * 1024 : 25 * 1024 * 1024);
+            var maxBytes = isModel ? 300 * 1024 * 1024 : (isVideo ? 300 * 1024 * 1024 : 40 * 1024 * 1024);
             if (file.size > maxBytes) {
                 var lim = isModel ? '100MB (3D)' : (isVideo ? '100MB (video)' : '25MB (photo)');
                 skipped.push((file.name || 'file') + ' too big — max ' + lim);
@@ -6969,7 +7020,7 @@ This is a BUILD STUDIO session: prioritize shipping a runnable project over long
         } catch (_) {}
 
         if (!added && skipped.length) {
-            alert('Could not add that file.\n\nAllowed: photos (max 25MB), videos (max 100MB), 3D .glb/.gltf (max 100MB).\n' + (skipped.length ? ('Details: ' + skipped.slice(0, 3).join(', ')) : 'Try another format (mp4/mov/jpg/png).'));
+            alert('Could not add that file.\n\nAllowed: photos (max 25MB), videos (max 300MB), 3D .glb/.gltf (max 300MB).\n' + (skipped.length ? ('Details: ' + skipped.slice(0, 3).join(', ')) : 'Try another format (mp4/mov/jpg/png).'));
         } else if (skipped.length) {
             var c = countMediaTypes();
             alert('Added ' + added + '. Skipped: ' + skipped.slice(0, 3).join(', ') + (skipped.length > 3 ? '…' : '') + '. Now: ' + c.photos + ' photos, ' + c.videos + ' videos, ' + c.models + ' 3D.');
@@ -8583,9 +8634,9 @@ This is a BUILD STUDIO session: prioritize shipping a runnable project over long
 
     function setPendingCodeFile(name, content) {
         // 10MB local attach cap (paste rarely works past a few MB anyway)
-        const max = 10 * 1024 * 1024;
+        const max = 50 * 1024 * 1024;
         if (content.length > max) {
-            alert('File too large (max 10MB). Split it or shorten it.');
+            alert('File too large (max 50MB for code/text). Split it or shorten it.');
             return false;
         }
         if (content.length > 120000) {
@@ -8732,7 +8783,7 @@ This is a BUILD STUDIO session: prioritize shipping a runnable project over long
                             try { isModel = await isProbablyGltfModel(f); } catch (_) {}
                         }
                         if (isModel) {
-                            if (f.size > 100 * 1024 * 1024) { alert('3D model max 100MB'); return; }
+                            if (f.size > 300 * 1024 * 1024) { alert('3D model max 300MB'); return; }
                             var counts = countMediaTypes();
                             if (counts.models >= 2) { alert('Max 2 3D models per message'); return; }
                             var useBlob = f.size > 20 * 1024 * 1024;
@@ -8761,7 +8812,7 @@ This is a BUILD STUDIO session: prioritize shipping a runnable project over long
                             return;
                         }
                         if (f.size > 900000) {
-                            alert('Code/text file max 10MB. For 3D models use .glb/.gltf (up to 100MB).');
+                            alert('Code/text file max 50MB. For 3D models use .glb/.gltf (up to 300MB).');
                             return;
                         }
                         const reader = new FileReader();
@@ -9697,7 +9748,7 @@ This is a BUILD STUDIO session: prioritize shipping a runnable project over long
                     systemInstruction: { parts: [{ text: systemPrompt }] },
                     generationConfig: {
                         temperature: longCodeMode ? 0.3 : (isSimpleChat ? 0.6 : 0.4),
-                        maxOutputTokens: isSimpleChat && !longCodeMode ? 512 : 8192
+                        maxOutputTokens: isSimpleChat && !longCodeMode ? 4096 : 8192
                     }
                 };
                 // Tools only when needed — tool routing slows easy replies a lot
