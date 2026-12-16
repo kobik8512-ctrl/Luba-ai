@@ -1849,12 +1849,16 @@
         body.hl-on .message.ai .message-body strong,
         body.hl-on .message.ai .message-body b,
         body.hl-on .message.ai .luba-hl {
-            background: color-mix(in srgb, var(--hl-color, #fbbf24) 28%, transparent);
+            background: color-mix(in srgb, var(--hl-color, #fbbf24) 35%, transparent) !important;
             color: inherit;
             border-radius: 4px;
-            padding: 0 3px;
+            padding: 0 4px;
             box-decoration-break: clone;
             -webkit-box-decoration-break: clone;
+            font-weight: 700;
+        }
+        body.hl-on .message.ai .message-body {
+            --hl-scan: 1;
         }
 
         body.light #streak-chip.grace {
