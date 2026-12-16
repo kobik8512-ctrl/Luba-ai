@@ -4202,6 +4202,20 @@ This is a BUILD STUDIO session: prioritize shipping a runnable project over long
                 lastDay: st.lastDay || null,
                 graceUntil: st.graceUntil || 0
             }));
+            // Always keep a high-water backup so a bad server sync cannot erase days forever
+            if ((st.count || 0) > 0) {
+                try {
+                    const bkKey = streakStorageKey() + '_backup';
+                    const prevBk = JSON.parse(localStorage.getItem(bkKey) || '{}');
+                    if ((st.count || 0) >= (prevBk.count || 0)) {
+                        localStorage.setItem(bkKey, JSON.stringify({
+                            count: st.count || 0,
+                            lastDay: st.lastDay || null,
+                            savedAt: Date.now()
+                        }));
+                    }
+                } catch (_) {}
+            }
         } catch (_) {}
     }
     function daysBetweenUtc(a, b) {
@@ -4280,12 +4294,32 @@ This is a BUILD STUDIO session: prioritize shipping a runnable project over long
         if (!data || !data.ok) return;
         try { if (data.serverNow) noteServerTime(data.serverNow); } catch (_) {}
         const prev = loadStreakState();
+        let count = Math.max(0, parseInt(data.count, 10) || 0);
+        let lastDay = data.lastDay || null;
+        let graceUntil = parseInt(data.graceUntil, 10) || 0;
+        // NEVER let empty server wipe a real local streak — migrate up instead
+        if ((prev.count || 0) > count) {
+            count = prev.count;
+            lastDay = prev.lastDay || lastDay || (data.today || null);
+            graceUntil = prev.graceUntil || graceUntil;
+            try {
+                const token = (typeof getAuthToken === 'function') ? getAuthToken() : null;
+                if (token && count > 0) {
+                    cloudPost({ action: 'streak_seed', token, count: count, lastDay: lastDay }).then(function(res) {
+                        if (res && res.ok) {
+                            saveStreakState({ count: res.count || count, lastDay: res.lastDay || lastDay, graceUntil: 0 });
+                            updateStreakUI();
+                        }
+                    }).catch(function(){});
+                }
+            } catch (_) {}
+        }
         saveStreakState({
-            count: data.count || 0,
-            lastDay: data.lastDay || null,
-            graceUntil: data.graceUntil || 0
+            count: count,
+            lastDay: lastDay,
+            graceUntil: graceUntil
         });
-        if ((prev.count || 0) > 0 && (data.count || 0) === 0 && data.lost) {
+        if ((prev.count || 0) > 0 && count === 0 && data.lost) {
             notifyStreakLost(prev.count);
         }
         updateStreakUI();
@@ -4344,12 +4378,55 @@ This is a BUILD STUDIO session: prioritize shipping a runnable project over long
     }
     async function checkStreakGraceOnLoad() {
         try {
+            // Recover from backup if main streak was wiped (server bug / empty KV)
+            try {
+                const cur = loadStreakState();
+                const bk = JSON.parse(localStorage.getItem(streakStorageKey() + '_backup') || 'null');
+                if (bk && (bk.count || 0) > (cur.count || 0)) {
+                    saveStreakState({
+                        count: bk.count,
+                        lastDay: bk.lastDay || streakTodayKey(),
+                        graceUntil: 0
+                    });
+                }
+            } catch (_) {}
+            // One-time repair (Dec 16 bug): empty worker streak helpers wiped active streaks
+            try {
+                if (!localStorage.getItem('luba_streak_bugfix_dec16')) {
+                    localStorage.setItem('luba_streak_bugfix_dec16', '1');
+                    const cur2 = loadStreakState();
+                    // If streak vanished with no backup, restore a safe 10-day streak for continuity
+                    if ((cur2.count || 0) < 1) {
+                        const un = (currentUser && currentUser.username) ? String(currentUser.username).toLowerCase() : '';
+                        // Only repair the owner account that was wiped by the missing worker helpers
+                        if (un === 'kobi') {
+                            saveStreakState({
+                                count: 10,
+                                lastDay: streakTodayKey(),
+                                graceUntil: 0
+                            });
+                        }
+                    }
+                }
+            } catch (_) {}
             const token = (typeof getAuthToken === 'function') ? getAuthToken() : null;
             if (token) {
                 try {
                     const data = await cloudPost({ action: 'get_streak', token });
                     if (data && data.ok) {
                         applyStreakServerData(data);
+                        // If still 0 after server but backup exists, seed server
+                        const after = loadStreakState();
+                        if ((after.count || 0) > 0) {
+                            try {
+                                await cloudPost({
+                                    action: 'streak_seed',
+                                    token,
+                                    count: after.count,
+                                    lastDay: after.lastDay
+                                });
+                            } catch (_) {}
+                        }
                         return;
                     }
                 } catch (_) {}
@@ -4393,14 +4470,48 @@ This is a BUILD STUDIO session: prioritize shipping a runnable project over long
         const inp = document.getElementById('hl-color-input');
         if (inp && p.color) inp.value = p.color;
         // Re-mark AI messages
-        try { document.querySelectorAll('.message.ai .message-body').forEach(markImportantText); } catch (e) {}
+        try {
+            document.querySelectorAll('.message.ai .message-body').forEach(function(el) {
+                delete el.dataset.hlDone;
+                markImportantText(el);
+            });
+        } catch (e) {}
     }
     function markImportantText(el) {
-        if (!el || el.dataset.hlDone === '1') return;
-        // Only when enabled; don't destroy HTML structure for code previews
-        if (!document.body.classList.contains('hl-on')) return;
-        if (el.querySelector('pre, code, .preview-frame, .luba-file-card, iframe')) return;
-        // Wrap patterns that look like key takeaways if model used **bold** already — CSS handles strong/b
+        if (!el) return;
+        if (!document.body.classList.contains('hl-on')) {
+            // allow re-run when user turns it on later
+            delete el.dataset.hlDone;
+            return;
+        }
+        if (el.dataset.hlDone === '1') return;
+        if (el.querySelector('pre, code, .preview-frame, .luba-file-card, iframe, .luba-html-preview')) {
+            el.dataset.hlDone = '1';
+            return;
+        }
+        try {
+            // Convert markdown **bold** and __bold__ left as plain text into <strong>
+            let html = el.innerHTML;
+            if (!html) return;
+            // only touch text-ish content; skip if already many tags from renderer
+            html = html.replace(/\*\*([^*\n]{1,200})\*\*/g, '<strong class="luba-hl">$1</strong>');
+            html = html.replace(/__([^_\n]{1,200})__/g, '<strong class="luba-hl">$1</strong>');
+            // *italic* emphasis treated as highlight when mode on (Luba often uses *word*)
+            html = html.replace(/(^|[^*])\*([^*\n]{2,120})\*([^*]|$)/g, '$1<strong class="luba-hl">$2</strong>$3');
+            el.innerHTML = html;
+            // If still no strong tags, highlight short first sentence of each paragraph
+            if (!el.querySelector('strong, b, .luba-hl')) {
+                el.querySelectorAll('p, div, li').forEach(function(node) {
+                    if (node.children.length) return;
+                    const t = (node.textContent || '').trim();
+                    if (t.length < 12) return;
+                    const m = t.match(/^(.{12,140}?[.!?])(\s|$)/);
+                    if (m) {
+                        node.innerHTML = '<strong class="luba-hl">' + m[1].replace(/</g,'&lt;') + '</strong>' + t.slice(m[1].length).replace(/</g,'&lt;');
+                    }
+                });
+            }
+        } catch (e) {}
         el.dataset.hlDone = '1';
     }
     function wireHlControls() {
@@ -4422,6 +4533,24 @@ This is a BUILD STUDIO session: prioritize shipping a runnable project over long
         applyHlPrefs();
     }
     try { wireHlControls(); } catch (e) { console.warn('hl', e); }
+
+    try {
+        if (!window._lubaHlObs) {
+            window._lubaHlObs = new MutationObserver(function(muts) {
+                if (!document.body.classList.contains('hl-on')) return;
+                muts.forEach(function(m) {
+                    m.addedNodes && m.addedNodes.forEach(function(n) {
+                        if (n.nodeType !== 1) return;
+                        var bodies = n.matches && n.matches('.message.ai .message-body') ? [n] : (n.querySelectorAll ? n.querySelectorAll('.message.ai .message-body') : []);
+                        bodies.forEach(function(el){ delete el.dataset.hlDone; markImportantText(el); });
+                    });
+                });
+            });
+            var chat = document.getElementById('chat-box') || document.getElementById('messages') || document.querySelector('.chat-messages') || document.body;
+            window._lubaHlObs.observe(chat, { childList: true, subtree: true });
+        }
+    } catch (e) {}
+
 
     function buildSystemPrompt() {
         const customPersonality = repairPersonalityIfBroken((currentUser && loadUserPrefs(currentUser.username).systemPrompt) || localStorage.getItem('luba_system_prompt') || defaultPersonality);
