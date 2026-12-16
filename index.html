@@ -1477,6 +1477,26 @@
             opacity: 0.55;
             text-align: center;
         }
+        .auth-verses{
+            margin-top: 18px;
+            padding-top: 14px;
+            border-top: 1px solid rgba(255,255,255,0.08);
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+        .auth-verse{
+            margin: 0;
+            font-size: 0.72rem;
+            line-height: 1.35;
+            color: rgba(255,255,255,0.45);
+            text-align: center;
+        }
+        .auth-verse .v-ref{
+            color: rgba(255,255,255,0.7);
+            font-weight: 600;
+        }
+
         .legal-link {
             background: none;
             border: none;
@@ -1824,6 +1844,19 @@
             background: linear-gradient(180deg, rgba(255, 160, 60, 0.2), #fff5eb);
             color: #c45f00;
         }
+        
+        /* Important-text highlighter (user toggle) */
+        body.hl-on .message.ai .message-body strong,
+        body.hl-on .message.ai .message-body b,
+        body.hl-on .message.ai .luba-hl {
+            background: color-mix(in srgb, var(--hl-color, #fbbf24) 28%, transparent);
+            color: inherit;
+            border-radius: 4px;
+            padding: 0 3px;
+            box-decoration-break: clone;
+            -webkit-box-decoration-break: clone;
+        }
+
         body.light #streak-chip.grace {
             background: #eee;
             color: #888;
@@ -3316,6 +3349,12 @@
             and
             <button type="button" class="legal-link" id="open-privacy-btn">Privacy Policy</button>
         </div>
+
+        <div class="auth-verses" aria-label="Scripture">
+            <p class="auth-verse"><span class="v-ref">Ephesians 4:32</span> — Be kind and compassionate to one another, forgiving each other, just as in Christ God forgave you.</p>
+            <p class="auth-verse"><span class="v-ref">Psalm 107:1</span> — Give thanks to the Lord, for he is good; his love endures forever.</p>
+            <p class="auth-verse"><span class="v-ref">1 John 4:8</span> — Whoever does not love does not know God, because God is love.</p>
+        </div>
     </div>
 </div>
 
@@ -3445,6 +3484,13 @@
             <span>Appearance</span>
             <button class="icon-btn" id="theme-btn"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a9 9 0 1 0 9 9 7 7 0 0 1-9-9z"/></svg> Toggle Theme</button>
         </div>
+        <div class="settings-row" id="hl-settings-row" style="flex-wrap:wrap;align-items:center;gap:8px;">
+            <span style="font-size:13px;font-weight:600;">Highlight important text</span>
+            <button type="button" class="icon-btn" id="hl-toggle-btn" title="Toggle highlight" style="min-width:64px;">Off</button>
+            <input type="color" id="hl-color-input" value="#fbbf24" title="Highlight color" style="width:36px;height:28px;border:none;background:transparent;cursor:pointer;">
+            <button type="button" class="small-btn" id="hl-save-btn" style="padding:6px 10px;">Save color</button>
+        </div>
+
         <div class="settings-row">
             <span>Leaderboard</span>
             <button class="icon-btn" id="open-leaderboard-btn" type="button">🏆 Top 10</button>
