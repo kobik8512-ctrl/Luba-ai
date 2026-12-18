@@ -8,7 +8,22 @@
     function dismissBootSplash(minMs) {
         try {
             if (document.body.classList.contains('boot-ready')) return;
-            const el = document.getElementById('boot-splash');
+            // Prefer custom Luba loader iris exit
+            if (window.lubaLoader && typeof window.lubaLoader.done === 'function') {
+                window.lubaLoader.done();
+                // fallback if loader missing leave path
+                setTimeout(function() {
+                    if (!document.body.classList.contains('boot-ready')) {
+                        document.body.classList.remove('booting');
+                        document.body.classList.add('boot-ready');
+                        var el = document.getElementById('luba-loader');
+                        if (el) try { el.remove(); } catch (_) {}
+                        document.documentElement.classList.remove('ll-lock');
+                    }
+                }, 5000);
+                return;
+            }
+            const el = document.getElementById('luba-loader') || document.getElementById('boot-splash');
             if (!el || el.dataset.done === '1') {
                 document.body.classList.remove('booting');
                 document.body.classList.add('boot-ready');
