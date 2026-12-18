@@ -4,6 +4,34 @@
     const chatContainer = document.getElementById('chat-container');
     const userInput = document.getElementById('user-input');
     const sendBtn = document.getElementById('send-btn');
+
+    function dismissBootSplash(minMs) {
+        try {
+            if (document.body.classList.contains('boot-ready')) return;
+            const el = document.getElementById('boot-splash');
+            if (!el || el.dataset.done === '1') {
+                document.body.classList.remove('booting');
+                document.body.classList.add('boot-ready');
+                return;
+            }
+            const started = window.__lubaBootStart || Date.now();
+            const wait = Math.max(0, (minMs || 900) - (Date.now() - started));
+            setTimeout(function() {
+                el.classList.add('hide');
+                el.dataset.done = '1';
+                document.body.classList.remove('booting');
+                document.body.classList.add('boot-ready');
+                setTimeout(function() {
+                    try { el.remove(); } catch (_) {}
+                }, 900);
+            }, wait);
+        } catch (_) {
+            document.body.classList.remove('booting');
+            document.body.classList.add('boot-ready');
+        }
+    }
+    window.__lubaBootStart = Date.now();
+
     const modalOverlay = document.getElementById('modal-overlay');
     const openSettingsBtn = document.getElementById('open-settings-btn');
     const closeSettingsBtn = document.getElementById('close-settings-btn');
@@ -1249,7 +1277,7 @@ async function spendCoin(username, cost) {
         opts = opts || {};
         document.body.classList.add('banned');
         try { stopHeartbeat(); } catch (_) {}
-        document.body.classList.remove('logged-in');
+        document.body.classList.remove('logged-in'); try { dismissBootSplash(700); } catch(_){};
         const titleEl = document.getElementById('ban-title');
         const iconEl = document.getElementById('ban-icon');
         const reasonEl = document.getElementById('ban-reason-text');
@@ -2955,6 +2983,7 @@ async function spendCoin(username, cost) {
                     try {
                         currentUser = user;
                         document.body.classList.add('logged-in');
+        try { dismissBootSplash(1100); } catch (_) {}
                         updateOwnerBadgeUI();
                     } catch (_) {}
                 }
@@ -3475,18 +3504,24 @@ async function spendCoin(username, cost) {
         // tryAutoLogin is async — must await (Promise is always truthy)
         try {
             const ok = await tryAutoLogin();
-            if (ok) return;
+            if (ok) {
+                try { dismissBootSplash(1100); } catch (_) {}
+                return;
+            }
         } catch (e) {
             console.warn('auto-login failed', e);
             try { document.body.classList.remove('logged-in'); } catch (_) {}
         }
         try { renderDeviceAccounts(); } catch (_) {}
+        // Show login under a soft fade (no instant flash)
+        try { dismissBootSplash(1000); } catch (_) {}
         // One retry for flaky webviews
         setTimeout(async () => {
             if (document.body.classList.contains('logged-in')) return;
             try {
                 const ok = await tryAutoLogin();
                 if (!ok) renderDeviceAccounts();
+                else { try { dismissBootSplash(0); } catch (_) {} }
             } catch (_) {
                 try { document.body.classList.remove('logged-in'); } catch (_) {}
                 try { renderDeviceAccounts(); } catch (_) {}
@@ -4160,7 +4195,11 @@ This is a BUILD STUDIO session: prioritize shipping a runnable project over long
         document.querySelectorAll('.modes-item').forEach(el => {
             el.classList.toggle('active', el.getAttribute('data-mode') === activeMode);
         });
-        try { if (typeof checkStreakGraceOnLoad === 'function') checkStreakGraceOnLoad(); } catch (_) {}
+        try { if (typeof checkStreakGraceOnLoad === 'function') checkStreakGraceOnLoad();
+    
+    // Always clear splash even if auth path failed
+    setTimeout(function(){ try { dismissBootSplash(0); } catch(_){} }, 4500);
+; } catch (_) {}
     }
 
     /* ========== DAILY CHAT STREAK ==========
@@ -8711,6 +8750,7 @@ This is a BUILD STUDIO session: prioritize shipping a runnable project over long
             ' src="' + dataUrl + '" alt="upload" style="max-width:100%;border-radius:12px"/></div>';
     }
 
+    let isSendingMessage = false;
     let isGenerating = false;
     let abortController = null;
     let forceStopGeneration = false;
@@ -9086,6 +9126,12 @@ This is a BUILD STUDIO session: prioritize shipping a runnable project over long
 
     async function sendMessage(opts) {
         if (!currentUser) return;
+        // Prevent double-send (Enter + button, or double-tap)
+        if (isSendingMessage && !(opts && opts.retryText != null)) return;
+        if (!isGenerating && !(opts && opts.retryText != null)) {
+            isSendingMessage = true;
+            setTimeout(function(){ isSendingMessage = false; }, 800);
+        }
 
         // Auto-memory: "remember X" / "don't forget X" / "/remember X" (only when not already generating)
         if (!isGenerating && !opts && currentUser) {
@@ -9792,8 +9838,15 @@ This is a BUILD STUDIO session: prioritize shipping a runnable project over long
             : (text && text.length > 80000 ? 3
             : (text && text.length > 12000 ? 6 : 14)));
         const recent = chatHistory.slice(-historyLimit);
+        // IMPORTANT: user message was already pushed to chatHistory above.
+        // Drop the trailing user turn here — we add it once via currentParts below.
+        // Without this, the model sees every user line twice ("HelloHello").
+        let historyForApi = recent;
+        if (historyForApi.length && historyForApi[historyForApi.length - 1].role === 'user') {
+            historyForApi = historyForApi.slice(0, -1);
+        }
 
-        const contents = recent.map(m => ({
+        const contents = historyForApi.map(m => ({
             role: m.role === 'assistant' ? 'model' : 'user',
             parts: [{ text: m.content }]
         }));
