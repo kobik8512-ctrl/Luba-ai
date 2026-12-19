@@ -2991,6 +2991,12 @@ async function spendCoin(username, cost) {
                 setCurrentUsername(user.username);
                 rememberDeviceAccount(user.username);
                 storageRemove('luba_manual_logout');
+                if (cloud.streak) {
+                    try {
+                        currentUser = user;
+                        applyStreakServerData({ ok: true, count: cloud.streak.count, lastDay: cloud.streak.lastDay, graceUntil: cloud.streak.graceUntil, today: cloud.streak.today, serverNow: cloud.streak.serverNow });
+                    } catch (_) {}
+                }
                 try {
                     await enterApp(user);
                 } catch (enterErr) {
@@ -3375,6 +3381,15 @@ async function spendCoin(username, cost) {
         try { updateOwnerBadgeUI(); } catch (_) {}
         try { checkVerifyNotice().catch(() => {}); } catch (_) {}
         try { forceRoleRefreshFromCloud().catch(() => {}); } catch (_) {}
+        // Account-level streak: always load from Cloudflare (same on app + website)
+        try { checkStreakGraceOnLoad(); } catch (_) {}
+        try {
+            document.addEventListener('visibilitychange', function() {
+                if (!document.hidden && currentUser) {
+                    try { checkStreakGraceOnLoad(); } catch (_) {}
+                }
+            });
+        } catch (_) {}
     }
 
     function logout() {
@@ -3453,6 +3468,13 @@ async function spendCoin(username, cost) {
                     const user = profileToLocalUser(data.profile, { cloud: true });
                     cacheLocalUser(user);
                     rememberDeviceAccount(user.username);
+                    // Apply account streak from server before UI (works on website + app)
+                    if (data.streak && data.streak.count != null) {
+                        try {
+                            currentUser = user;
+                            applyStreakServerData({ ok: true, count: data.streak.count, lastDay: data.streak.lastDay, graceUntil: data.streak.graceUntil, today: data.streak.today, serverNow: data.streak.serverNow });
+                        } catch (_) {}
+                    }
                     await enterApp(user);
                     return true;
                 }
@@ -4210,12 +4232,11 @@ This is a BUILD STUDIO session: prioritize shipping a runnable project over long
         document.querySelectorAll('.modes-item').forEach(el => {
             el.classList.toggle('active', el.getAttribute('data-mode') === activeMode);
         });
-        try { if (typeof checkStreakGraceOnLoad === 'function') checkStreakGraceOnLoad();
-    
-    // Always clear splash even if auth path failed
-    setTimeout(function(){ try { dismissBootSplash(0); } catch(_){} }, 4500);
-; } catch (_) {}
+        try { if (typeof checkStreakGraceOnLoad === 'function') checkStreakGraceOnLoad(); } catch (_) {}
     }
+
+    // Always clear splash even if auth path failed (safety net)
+    setTimeout(function(){ try { dismissBootSplash(0); } catch(_){} }, 4500);
 
     /* ========== DAILY CHAT STREAK ==========
        Day 1 chat: badge hidden.
@@ -4256,6 +4277,17 @@ This is a BUILD STUDIO session: prioritize shipping a runnable project over long
                 lastDay: st.lastDay || null,
                 graceUntil: st.graceUntil || 0
             }));
+            // Keep Cloudflare in sync so other phones/websites see the same streak
+            try {
+                const tok = (typeof getAuthToken === 'function') ? getAuthToken() : null;
+                const c = st.count || 0;
+                if (tok && c > 0 && !window.__lubaStreakSeedLock) {
+                    window.__lubaStreakSeedLock = true;
+                    cloudPost({ action: 'streak_seed', token: tok, count: c, lastDay: st.lastDay || null })
+                        .catch(function(){})
+                        .finally(function(){ setTimeout(function(){ window.__lubaStreakSeedLock = false; }, 1500); });
+                }
+            } catch (_) {}
             // Always keep a high-water backup so a bad server sync cannot erase days forever
             if ((st.count || 0) > 0) {
                 try {
@@ -4466,23 +4498,28 @@ This is a BUILD STUDIO session: prioritize shipping a runnable project over long
             const token = (typeof getAuthToken === 'function') ? getAuthToken() : null;
             if (token) {
                 try {
+                    // 1) Pull server (source of truth for other devices)
                     const data = await cloudPost({ action: 'get_streak', token });
                     if (data && data.ok) {
                         applyStreakServerData(data);
-                        // If still 0 after server but backup exists, seed server
-                        const after = loadStreakState();
-                        if ((after.count || 0) > 0) {
-                            try {
-                                await cloudPost({
-                                    action: 'streak_seed',
-                                    token,
-                                    count: after.count,
-                                    lastDay: after.lastDay
-                                });
-                            } catch (_) {}
-                        }
-                        return;
                     }
+                    // 2) If this device has a higher streak (app vs website), push it up
+                    const after = loadStreakState();
+                    const localCount = after.count || 0;
+                    const serverCount = (data && data.ok) ? (parseInt(data.count, 10) || 0) : 0;
+                    if (localCount > serverCount) {
+                        try {
+                            const seeded = await cloudPost({
+                                action: 'streak_seed',
+                                token,
+                                count: localCount,
+                                lastDay: after.lastDay
+                            });
+                            if (seeded && seeded.ok) applyStreakServerData(seeded);
+                        } catch (_) {}
+                    }
+                    updateStreakUI();
+                    return;
                 } catch (_) {}
             }
             updateStreakUI();
@@ -8757,13 +8794,38 @@ This is a BUILD STUDIO session: prioritize shipping a runnable project over long
         if (!dataUrl) return '';
         const idAttr = mediaId ? (' data-media-id="' + String(mediaId).replace(/"/g, '') + '"') : '';
         // Prefer data-media-id for storage; src kept for immediate display
+        // Photos: small thumbnail above text (tap to expand). Videos: compact player.
         if (isVideo) {
-            return '<div class="user-media-wrap"><video class="user-chat-video"' + idAttr +
-                ' src="' + dataUrl + '" controls playsinline preload="metadata" style="max-width:100%;border-radius:12px"></video></div>';
+            return '<div class="user-media-wrap user-media-video"><video class="user-chat-video"' + idAttr +
+                ' src="' + dataUrl + '" controls playsinline preload="metadata"></video></div>';
         }
-        return '<div class="user-media-wrap"><img class="user-chat-image"' + idAttr +
-            ' src="' + dataUrl + '" alt="upload" style="max-width:100%;border-radius:12px"/></div>';
+        return '<div class="user-media-wrap user-media-photo"><img class="user-chat-image"' + idAttr +
+            ' src="' + dataUrl + '" alt="Photo" loading="lazy"/></div>';
     }
+
+    // Tap user photo thumbnail → full screen; tap outside to close
+    (function setupMediaLightbox() {
+        try {
+            let box = document.getElementById('luba-media-lightbox');
+            if (!box) {
+                box = document.createElement('div');
+                box.id = 'luba-media-lightbox';
+                box.innerHTML = '<img alt="Full size"/>';
+                document.body.appendChild(box);
+                box.addEventListener('click', function() { box.classList.remove('on'); });
+            }
+            document.addEventListener('click', function(e) {
+                const img = e.target && e.target.closest ? e.target.closest('.message.user .user-chat-image') : null;
+                if (!img) return;
+                e.preventDefault();
+                e.stopPropagation();
+                const full = box.querySelector('img');
+                if (full) full.src = img.currentSrc || img.src;
+                box.classList.add('on');
+            }, true);
+        } catch (_) {}
+    })();
+
 
     let isSendingMessage = false;
     let isGenerating = false;
@@ -9558,8 +9620,8 @@ This is a BUILD STUDIO session: prioritize shipping a runnable project over long
                         } catch (_) { mediaTag = ''; }
                         if (!mediaTag) {
                             mediaTag = isVid
-                                ? ('<div class="user-media-wrap"><video class="user-chat-video" data-media-id="' + (mid||'') + '" src="' + du + '" controls playsinline preload="metadata" style="max-width:100%;border-radius:12px"></video></div>')
-                                : ('<div class="user-media-wrap"><img class="user-chat-image" data-media-id="' + (mid||'') + '" src="' + du + '" alt="upload" style="max-width:100%;border-radius:12px"/></div>');
+                                ? ('<div class="user-media-wrap user-media-video"><video class="user-chat-video" data-media-id="' + (mid||'') + '" src="' + du + '" controls playsinline preload="metadata"></video></div>')
+                                : ('<div class="user-media-wrap user-media-photo"><img class="user-chat-image" data-media-id="' + (mid||'') + '" src="' + du + '" alt="Photo" loading="lazy"/></div>');
                         }
                     }
                     mediaHtmlParts.push(mediaTag);
