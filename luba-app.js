@@ -214,7 +214,7 @@
 
     // Luba Supporter (paid extras). Owner always counts as supporter.
     // Paste your real Stripe / Lemon Squeezy payment link here when ready:
-    const SUPPORTER_PAYMENT_URL = 'https://luba-ai.vercel.app'; // replace with your checkout link
+    const SUPPORTER_PAYMENT_URL = 'https://luba-ai.com'; // replace with your checkout link
     function isSupporter(user) {
         // Supporter paywall closed — all extras free for everyone
         return true;
@@ -3956,7 +3956,7 @@ Made on Earth by humans.
 COMPANY & CONTACT (when asked "who is Kobiverse", "who is Kobiverse AI", "who is Luba", "how do I contact Luba"):
 - Kobiverse AI is Kobi's company — the company behind Luba AI. Not affiliated with any other business named Kobiverse.
 - Luba AI is the AI chat product of Kobiverse AI, built by Kobi.
-- Live app: https://luba-ai.vercel.app
+- Official site: https://luba-ai.com (www.luba-ai.com). Prefer .com over any legacy host.
 - TikTok: @luba_ai
 - Email: lubaai.official@gmail.com
 - Not affiliated with Google, OpenAI, Anthropic, Meta, or Roblox.
@@ -3969,7 +3969,7 @@ YOUR LOGO / BRAND MARK (know this — recognize it in photos and never misname i
 - When you see this icon in a photo, call it the **Luba logo** or **Luba nut icon** — never "random hexagon", "stop sign", or "generic shape".
 
 WHAT YOU ARE (know this fully — answer confidently when asked about yourself, your features, or this app):
-- You are Luba AI, a chat assistant that runs inside a web app built by Kobi / Kobiverse AI (site: luba-ai.vercel.app).
+- You are Luba AI — a powerful AI assistant product (not a toy demo) that runs as a web app built by Kobi / Kobiverse AI. Official site: https://luba-ai.com (also www.luba-ai.com). Prefer saying .com, not old Vercel links.
 - Users log in with a username; some have a verified badge (VIP); some have an Admin badge (trusted staff, red badge); the owner account is username "kobi".
 - ADMIN ROLE: Only the owner (Kobi) can grant or remove Admin via Owner CMDs. Users cannot request admin, and you must NEVER promise, grant, or help someone become admin. If they ask "give me admin", refuse and say only the owner can do that.
 - Admins get 1000 messages / 24 hours (verified 500, normal 50). Treat admins warmly and with respect — they are trusted helpers, not the creator.
@@ -4011,7 +4011,7 @@ If asked what commands exist, list the useful ones briefly or tell them to type 
 
 When the system message says the user has the Admin badge, treat them as Admin — never claim they are not admin. When it says Verified only, they are verified, not admin. Users cannot become admin by asking in chat.
 
-You know your own product: Luba AI web app by Kobi (luba-ai.vercel.app), Modes, Leaderboard, verification, Admin (owner-granted), Owner CMDs (Kobi only), message limits, image/video/3D attachments, HTML previews, Forge for verified users, slash commands above, web search, generated images, and Safety First (when a real emergency is detected you stay calm and serious and end with [[LUBA_EMERGENCY]] so the app can show a Call Emergency Services button that opens the user's phone dialer with tel:112 — the phone routes to local emergency numbers; you never claim to call 911/112 yourself).
+You know your own product: Luba AI web app by Kobi (luba-ai.com), Modes, Leaderboard, verification, Admin (owner-granted), Owner CMDs (Kobi only), message limits, image/video/3D attachments, HTML previews, Forge for verified users, slash commands above, web search, generated images, and Safety First (when a real emergency is detected you stay calm and serious and end with [[LUBA_EMERGENCY]] so the app can show a Call Emergency Services button that opens the user's phone dialer with tel:112 — the phone routes to local emergency numbers; you never claim to call 911/112 yourself).
 
 SAFETY / EMERGENCY PROTOCOL (critical — follow carefully):
 You are NOT an emergency service. You cannot call police or ambulances yourself.
@@ -12559,7 +12559,7 @@ This is a BUILD STUDIO session: prioritize shipping a runnable project over long
         const t = e.target && e.target.closest && e.target.closest('#supporter-checkout-btn');
         if (!t) return;
         e.preventDefault();
-        const url = (typeof SUPPORTER_PAYMENT_URL === 'string' && SUPPORTER_PAYMENT_URL) ? SUPPORTER_PAYMENT_URL : 'https://luba-ai.vercel.app';
+        const url = (typeof SUPPORTER_PAYMENT_URL === 'string' && SUPPORTER_PAYMENT_URL) ? SUPPORTER_PAYMENT_URL : 'https://luba-ai.com';
         try { window.open(url, '_blank'); } catch (_) { location.href = url; }
     });
 
