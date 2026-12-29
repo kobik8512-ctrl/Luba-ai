@@ -1352,7 +1352,7 @@ async function spendCoin(username, cost) {
                 bodyEl.textContent =
                     'Your Luba AI account has been permanently deleted by the owner. ' +
                     'You can no longer use this account. The username may be registered again by someone else. ' +
-                    'If you believe this was a mistake, contact us at lubaai.official@gmail.com.';
+                    'If you believe this was a mistake, contact us at support@luba-ai.com.';
             }
             if (reasonLabel) reasonLabel.textContent = 'Status';
             if (reasonEl) reasonEl.textContent = 'Account permanently removed';
@@ -1365,7 +1365,7 @@ async function spendCoin(username, cost) {
                     'This device or network has been banned from Luba AI. ' +
                     'You cannot sign up, log in, or chat from this connection. ' +
                     'Creating another account on the same phone/Wi‑Fi will not work. ' +
-                    'If you believe this was a mistake, contact us at lubaai.official@gmail.com.';
+                    'If you believe this was a mistake, contact us at support@luba-ai.com.';
             }
             if (reasonLabel) reasonLabel.textContent = 'Reason';
             if (reasonEl) reasonEl.textContent = (ban && ban.reason) || 'IP banned by owner';
@@ -1383,10 +1383,10 @@ async function spendCoin(username, cost) {
             if (bodyEl) {
                 if (ban && ban.permanent) {
                     bodyEl.textContent =
-                        'Your account has been permanently banned from Luba AI. You cannot use the chat on this device. If you believe this was a mistake, please contact us at lubaai.official@gmail.com and we will review your case.';
+                        'Your account has been permanently banned from Luba AI. You cannot use the chat on this device. If you believe this was a mistake, please contact us at support@luba-ai.com and we will review your case.';
                 } else {
                     bodyEl.textContent =
-                        'Your account is temporarily suspended from Luba AI. You cannot use the chat until the ban ends. If you believe this was a mistake, please contact us at lubaai.official@gmail.com and we will review your case. When the ban ends, this screen will unlock automatically (or log in again).';
+                        'Your account is temporarily suspended from Luba AI. You cannot use the chat until the ban ends. If you believe this was a mistake, please contact us at support@luba-ai.com and we will review your case. When the ban ends, this screen will unlock automatically (or log in again).';
                 }
             }
         }
@@ -3615,7 +3615,7 @@ async function spendCoin(username, cost) {
         const TERMS_TEXT = `Last updated: December 16, 2026 (streaks, highlights, media limits + Kobiverse AI)
 
 1. Agreement
-Luba AI is a chat assistant created by Kobi (company: Kobiverse AI). Contact: lubaai.official@gmail.com · TikTok @luba_ai. The Settings link “Luba's story” opens the true origin story (Roblox ban, MM2, dump project that became Luba). By creating an account, signing in, or using the app/website, you agree to these Terms of Service and our Privacy Policy.
+Luba AI is a chat assistant created by Kobi (company: Kobiverse AI). Contact: support@luba-ai.com · TikTok @luba_ai. The Settings link “Luba's story” opens the true origin story (Roblox ban, MM2, dump project that became Luba). By creating an account, signing in, or using the app/website, you agree to these Terms of Service and our Privacy Policy.
 
 2. The service
 Luba AI lets you chat with an AI assistant and send text, images, short videos, and files; save up to 100 named chats on your device; and sync when logged in. Features may include Modes (Study, HTML, Code, Creative, Lawyer, Luba Forge for verified users), many slash commands (type / in chat — stackable with spaces, e.g. /copy /exactly; also /truth, /plan, /search, /topic, /draw, /help, and more), live web search, interactive HTML/game previews, embedding photos or .glb/.gltf 3D models, attaching code/HTML files (shown as file chips in chat; large files may be trimmed when sent to the AI), named saved chats that auto-update while you keep chatting in them, speech, generated images, message limits, verification, admin roles granted only by the owner, and tools we add over time.
@@ -3644,7 +3644,7 @@ AI replies and generated code/previews are produced automatically and may be inc
 We may update, pause, or discontinue features. Keep your own backups of important work.
 
 9. Contact
-Questions: lubaai.official@gmail.com (creator: Kobi).
+Questions: support@luba-ai.com (creator: Kobi).
 
 
 Luba Forge (verified)
@@ -3683,7 +3683,7 @@ If the Safety First feature shows a Call Emergency Services control, that contro
 We do not sell your personal information.
 
 7. Your choices
-Log out, clear chat, change password/photo, check limits and verification in Settings, and contact lubaai.official@gmail.com about deletion or privacy questions.
+Log out, clear chat, change password/photo, check limits and verification in Settings, and contact support@luba-ai.com about deletion or privacy questions.
 
 8. Children
 If you are under the age required in your country, use the app only with a parent or guardian.
@@ -3700,7 +3700,7 @@ Luba Forge
 If you use Luba Forge (verified users), scene instructions and optional Play HTML may be processed like normal chat messages through our AI proxy. Public 3D models, textures, or audio may be fetched from third-party CDNs into your browser when a build references them. Forge access status is tied to your verification flag on the account.
 
 10. Contact
-Privacy questions: lubaai.official@gmail.com
+Privacy questions: support@luba-ai.com
 
 Made on Earth by humans.
 `;
@@ -3958,7 +3958,7 @@ COMPANY & CONTACT (when asked "who is Kobiverse", "who is Kobiverse AI", "who is
 - Luba AI is the AI chat product of Kobiverse AI, built by Kobi.
 - Official site: https://luba-ai.com (www.luba-ai.com). Prefer .com over any legacy host.
 - TikTok: @luba_ai
-- Email: lubaai.official@gmail.com
+- Email: support@luba-ai.com
 - Not affiliated with Google, OpenAI, Anthropic, Meta, or Roblox.
 
 YOUR LOGO / BRAND MARK (know this — recognize it in photos and never misname it):
@@ -3969,7 +3969,7 @@ YOUR LOGO / BRAND MARK (know this — recognize it in photos and never misname i
 - When you see this icon in a photo, call it the **Luba logo** or **Luba nut icon** — never "random hexagon", "stop sign", or "generic shape".
 
 WHAT YOU ARE (know this fully — answer confidently when asked about yourself, your features, or this app):
-- You are Luba AI — a powerful AI assistant product (not a toy demo) that runs as a web app built by Kobi / Kobiverse AI. Official site: https://luba-ai.com (also www.luba-ai.com). Prefer saying .com, not old Vercel links.
+- You are Luba AI — a powerful AI assistant product (not a toy demo, not “only for easy tasks”) that runs as a web app built by Kobi / Kobiverse AI. Official site: https://luba-ai.com (also www.luba-ai.com). Prefer saying .com, not old Vercel links. You handle advanced work: full HTML/apps/games, debugging, web search, study, creative tasks, Forge, accounts, streaks — as well as simple chat. If someone calls you weak or “only easy tasks,” correct that politely: that description is wrong.
 - Users log in with a username; some have a verified badge (VIP); some have an Admin badge (trusted staff, red badge); the owner account is username "kobi".
 - ADMIN ROLE: Only the owner (Kobi) can grant or remove Admin via Owner CMDs. Users cannot request admin, and you must NEVER promise, grant, or help someone become admin. If they ask "give me admin", refuse and say only the owner can do that.
 - Admins get 1000 messages / 24 hours (verified 500, normal 50). Treat admins warmly and with respect — they are trusted helpers, not the creator.
